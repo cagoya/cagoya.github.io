@@ -1,127 +1,146 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/inter';
 import './style.css';
 
 const sections = [
-  { id: 'biography', label: 'Biography', number: '01' },
-  { id: 'education', label: 'Education', number: '02' },
-  { id: 'publications', label: 'Publications', number: '03' },
-  { id: 'awards', label: 'Awards', number: '04' },
-  { id: 'internships', label: 'Internships', number: '05' },
-  { id: 'services', label: 'Services', number: '06' },
+  { id: 'about', label: 'About Me', number: '00' },
+  { id: 'education', label: 'Education', number: '01' },
+  { id: 'publications', label: 'Publications', number: '02' },
+  { id: 'awards', label: 'Awards', number: '03' },
+  { id: 'internships', label: 'Internships', number: '04' },
+  { id: 'services', label: 'Services', number: '05' },
 ];
 
 const education = [
-  { degree: 'M.E. in Electronic Information', date: 'Sep 2027 — Jun 2030', expected: true,
-    detail: <>Advisor: Prof. <a href="https://person.zju.edu.cn/lc">Ling Chen</a></> },
-  { degree: 'B.E. in Software Engineering', date: 'Sep 2023 — Jun 2027', detail: 'GPA: 4.67/5' },
+  { date: 'Sep 2027 — Jun 2030', title: 'M.E. in Electronic Information', org: 'Zhejiang University',
+    detail: <>Advisor: Prof. <a href="https://person.zju.edu.cn/lc">Ling Chen</a></>, tag: 'Expected' },
+  { date: 'Sep 2023 — Jun 2027', title: 'B.E. in Software Engineering', org: 'Zhejiang University', detail: 'GPA: 4.67/5' },
 ];
 
 const awards = [
-  { title: 'Zhejiang Provincial Scholarship', detail: 'Zhejiang Provincial Government', date: '2025', badge: '× 2' },
-  { title: 'Zhejiang University Second-Class Scholarship', detail: 'Zhejiang University', date: '2024, 2025, 2026', badge: '× 3' },
+  { date: '2025, 2026', title: 'Zhejiang Provincial Scholarship', org: 'Zhejiang Provincial Government', tag: '× 2' },
+  { date: '2024, 2025, 2026', title: 'Zhejiang University Second-Class Scholarship', org: 'Zhejiang University', tag: '× 3' },
+];
+
+const services = [
+  { label: 'Teaching Assistant', items: [
+    { date: 'Spring 2025', title: 'Database System', org: 'Zhejiang University' },
+    { date: 'Autumn 2026', title: 'Computer Networks', org: 'Zhejiang University' },
+  ] },
+  { label: 'Youth League Branch Secretary', items: [
+    { date: 'Apr 2024 — Jun 2027', title: 'SE2303', org: 'Zhejiang University' },
+  ] },
 ];
 
 function useActiveSection() {
-  const [active, setActive] = useState('biography');
+  const [active, setActive] = useState('about');
   useEffect(() => {
-    let frame;
-    const update = () => {
-      const current = sections.filter(({ id }) => document.getElementById(id).getBoundingClientRect().top <= 160).at(-1);
-      const atBottom = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      setActive(atBottom ? 'services' : current?.id ?? 'biography');
-      frame = undefined;
-    };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      cancelAnimationFrame(frame);
-    };
+    const nodes = sections.map(({ id }) => document.getElementById(id));
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).at(-1);
+      if (visible) setActive(visible.target.id);
+    }, { threshold: 0.3 });
+    nodes.forEach(node => observer.observe(node));
+    return () => observer.disconnect();
   }, []);
   return active;
 }
 
-function Arrow({ up = false }) {
-  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" focusable="false" style={up ? { transform: 'rotate(-45deg)' } : undefined}><path d="M6 18 18 6M6 6h12v12" /></svg>;
+function useTheme() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('theme') === 'dark' ? 'dark' : 'light');
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+  return [theme, () => setTheme(current => current === 'dark' ? 'light' : 'dark')];
 }
 
-function Sidebar() {
+function SideNav() {
   const active = useActiveSection();
-  return <aside className="sidebar">
-    <div className="profile">
-      <a className="avatar-link" href="#biography" aria-label="Zhihao Zhong — biography"><img className="portrait" src="/images/zzh.jpg" alt="Zhihao Zhong" width="128" height="128" /></a>
-      <h1 id="profile-name">Zhihao Zhong</h1>
-      <a className="affiliation-link" href="https://www.zju.edu.cn/">Zhejiang University</a>
+  const [, toggleTheme] = useTheme();
+  return <nav className="side-nav" aria-label="Page sections">
+    <div className="side-nav-links">
+      {sections.map(({ id, label, number }) => <a key={id} className="side-link" href={`#${id}`} data-num={number} aria-current={active === id ? 'location' : undefined}>{label}</a>)}
     </div>
-    <nav aria-label="Page sections">
-      {sections.map(({ id, label, number }) => <a key={id} href={`#${id}`} aria-current={active === id ? 'location' : undefined}>
-        <span className="nav-number" aria-hidden="true">{number}</span>{label}
-      </a>)}
-    </nav>
-    <p className="updated">Last updated <time dateTime="2026-10-10">Oct 10, 2026</time></p>
-  </aside>;
+    <button type="button" className="side-theme-btn" onClick={toggleTheme} aria-label="Toggle dark mode">◐</button>
+  </nav>;
 }
 
 function Section({ id, title, children }) {
   const { number } = sections.find(section => section.id === id);
-  return <section id={id} aria-labelledby={`${id}-title`}>
-    <header className="section-heading"><span className="section-number" aria-hidden="true">{number}</span><h2 id={`${id}-title`}>{title}</h2></header>
+  return <section id={id} className="swiss-section" aria-labelledby={`${id}-title`}>
+    <div className="section-num" aria-hidden="true">{number}</div>
+    <h2 className="section-heading" id={`${id}-title`}>{title}</h2>
     {children}
   </section>;
 }
 
-function Affiliation({ logo, alt, name, date, children }) {
-  return <article className="affiliation">
-    <div className="logo-wrap"><img src={logo} alt={alt} width="56" height="56" loading="lazy" /></div>
-    <div className="affiliation-body"><div className="item-heading"><h3>{name}</h3><p className="entry-date">{date}</p></div>{children}</div>
-  </article>;
-}
-
-function EntryList({ items }) {
-  return <ul className="entries">{items.map(({ title, detail, date, badge }) => <li key={title}>
-    <div><h3>{title}{badge && <span className="badge">{badge}</span>}</h3>{detail && <p className="item-detail">{detail}</p>}</div>
-    <span className="entry-date">{date}</span>
-  </li>)}</ul>;
+function Row({ date, title, org, detail, tag }) {
+  return <div className="row row-inline">
+    <span className="row-date">{date}</span>
+    <div className="row-main"><h3>{title}{tag && <span className="swiss-tag accent">{tag}</span>}</h3></div>
+    <p className="row-side"><span>{org}</span>{detail && <span className="detail">{detail}</span>}</p>
+  </div>;
 }
 
 function App() {
   return <>
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <div className="page-layout" id="top">
-      <Sidebar />
-      <main id="main-content" tabIndex={-1}>
-        <Section id="biography" title="Biography">
-          <p className="bio">I am a pre-master student at the <a href="http://www.cs.zju.edu.cn/csen/main.htm">College of Computer Science and Technology</a>, <a href="https://www.zju.edu.cn/">Zhejiang University (ZJU)</a>, supervised by <a href="https://person.zju.edu.cn/lc">Prof. Ling Chen</a>. I expect to receive my bachelor's degree in software engineering from Zhejiang University in 2027.</p>
-          <div className="research"><h3>Research Interests</h3><ul><li>LLM for Time Series Prediction</li><li>Agentic RL</li><li>Multi-Mode Fusion</li></ul></div>
-        </Section>
-        <Section id="education" title="Education">
-          <div className="affiliations">{education.map(item => <Affiliation key={item.degree} logo="/images/zju.png" alt="Zhejiang University logo" name="Zhejiang University" date={<>{item.date}{item.expected && <span className="expected">Expected</span>}</>}>
-            <p className="degree">{item.degree}</p><p className="item-detail">{item.detail}</p>
-          </Affiliation>)}</div>
-        </Section>
-        <Section id="publications" title="Selected Publications">
-          <p className="publication-placeholder">More to come.</p>
-        </Section>
-        <Section id="awards" title="Selected Awards"><EntryList items={awards} /></Section>
-        <Section id="internships" title="Selected Internships">
-          <Affiliation logo="/images/AURORA.png" alt="AURORA Studio logo" name="AURORA Studio, Tencent" date="Apr 2026 — Jul 2026"><p className="item-detail">Game server development and exploration of LLM integration.</p></Affiliation>
-        </Section>
-        <Section id="services" title="Selected Services">
-          <h3 className="group-label">Teaching Assistant</h3>
-          <EntryList items={[
-            { title: 'Database System', detail: 'Zhejiang University', date: 'Spring 2025' },
-            { title: 'Computer Networks', detail: 'Zhejiang University', date: 'Autumn 2026' },
-          ]} />
-          <h3 className="group-label">Youth League Branch Secretary</h3>
-          <EntryList items={[{ title: 'SE2303', detail: 'Zhejiang University', date: 'Apr 2024 — Jun 2027' }]} />
-        </Section>
-        <footer><span>Theme adapted from <a href="https://github.com/yaoyao-liu/minimal-light">Minimal Light</a></span><a className="back-to-top" href="#top">Back to top <Arrow up /></a></footer>
-      </main>
-    </div>
+    <SideNav />
+    <main className="main-content" id="main-content">
+      <section id="about" className="swiss-section" aria-labelledby="about-title">
+        <div className="section-num" aria-hidden="true">00</div>
+        <div className="about-layout">
+          <h1 className="about-name" id="profile-name">Zhihao Zhong</h1>
+          <div className="about-meta">
+            <p className="role-line">Master Student</p>
+            <span className="about-sep" aria-hidden="true">—</span>
+            <p className="uni-line">Zhejiang University</p>
+          </div>
+          <div className="red-rule" aria-hidden="true" />
+          <h2 className="section-heading" id="about-title">About Me</h2>
+          <h3 className="sub-label">Self Introduction</h3>
+          <p className="about-desc">I am a pre-master student at the <a href="http://www.cs.zju.edu.cn/csen/main.htm">College of Computer Science and Technology</a>, <a href="https://www.zju.edu.cn/">Zhejiang University (ZJU)</a>, supervised by <a href="https://person.zju.edu.cn/lc">Prof. Ling Chen</a>. I expect to receive my bachelor's degree in software engineering from Zhejiang University in 2027.</p>
+          <div>
+            <h3 className="sub-label">Research Interests</h3>
+            <div className="tag-row">
+              <span className="swiss-tag">LLM for Time Series Prediction</span>
+              <span className="swiss-tag">Agentic RL</span>
+              <span className="swiss-tag">Multi-Mode Fusion</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <Section id="education" title="Education">
+        {education.map(item => <Row key={item.title} {...item} />)}
+      </Section>
+
+      <Section id="publications" title="Publications">
+        <p className="placeholder">More to come.</p>
+      </Section>
+
+      <Section id="awards" title="Awards">
+        {awards.map(item => <Row key={item.title} {...item} />)}
+      </Section>
+
+      <Section id="internships" title="Internships">
+        <Row date="Apr 2026 — Jul 2026" title="AURORA Studio, Tencent" org="Game Server Development" />
+      </Section>
+
+      <Section id="services" title="Services">
+        {services.map(({ label, items }) => <div className="row-group" key={label}>
+          <h3 className="sub-label">{label}</h3>
+          {items.map(item => <Row key={item.title} {...item} />)}
+        </div>)}
+      </Section>
+
+      <footer className="swiss-footer">
+        <span>© 2026 Zhihao Zhong · Last updated Dec 5, 2026</span>
+        <span>Theme adapted from <a href="https://github.com/Galaxy-Dawn/academic-homepage-templates">Swiss</a></span>
+      </footer>
+    </main>
   </>;
 }
 
